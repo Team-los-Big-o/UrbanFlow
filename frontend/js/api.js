@@ -1,44 +1,128 @@
+
 const API_URL = "http://127.0.0.1:8000";
 
-async function consultarAPI(ruta, metodo = "GET") {
+
+// ==========================================
+// FUNCIÓN GENERAL DE COMUNICACIÓN
+// ==========================================
+
+async function consultarAPI(ruta, metodo = "GET", datos = null) {
 
     try {
 
-        const respuesta = await fetch(`${API_URL}${ruta}`, {
+        const opciones = {
             method: metodo,
             headers: {
                 "Content-Type": "application/json"
             }
-        });
+        };
 
-        if (!respuesta.ok) {
-            throw new Error(`Error HTTP: ${respuesta.status}`);
+        if (datos !== null) {
+            opciones.body = JSON.stringify(datos);
         }
 
-        return await respuesta.json();
+        const respuesta = await fetch(`${API_URL}${ruta}`, opciones);
+
+        const resultado = await respuesta.json();
+
+        if (!respuesta.ok) {
+            throw new Error(
+                resultado.detail || `Error HTTP: ${respuesta.status}`
+            );
+        }
+
+        return resultado;
 
     } catch (error) {
 
         console.error("Error al comunicarse con UrbanFlow:", error);
-        throw error;
 
+        throw error;
     }
 }
 
-//Controles de la Simulación
+
+// ==========================================
+// CONTROLES DE SIMULACIÓN
+// ==========================================
+
 async function iniciarSimulacionAPI() {
-    return await consultarAPI("/api/iniciar", "POST");
+    return consultarAPI("/api/iniciar", "POST");
 }
+
 
 async function pausarSimulacionAPI() {
-    return await consultarAPI("/api/pausar", "POST");
+    return consultarAPI("/api/pausar", "POST");
 }
+
 
 async function reiniciarSimulacionAPI() {
-    return await consultarAPI("/api/reiniciar", "POST");
+    return consultarAPI("/api/reiniciar", "POST");
 }
 
-//Obtener estado de la simulacion
+
+// ==========================================
+// CONSULTAR ESTADO
+// ==========================================
+
 async function obtenerEstadoAPI() {
-    return await consultarAPI("/api/estado", "GET");
+    return consultarAPI("/api/estado");
+}
+
+
+// ==========================================
+// EMERGENCIAS
+// ==========================================
+
+async function registrarEmergenciaAPI(origen, destino, tipo) {
+
+    return consultarAPI(
+        "/api/emergencias",
+        "POST",
+        {
+            origen: origen,
+            destino: destino,
+            tipo: tipo
+        }
+    );
+}
+
+
+async function eliminarEmergenciaAPI(interseccion) {
+
+    return consultarAPI(
+        `/api/emergencias/${encodeURIComponent(interseccion)}`,
+        "DELETE"
+    );
+}
+
+
+// ==========================================
+// INCIDENTES
+// ==========================================
+
+async function registrarIncidenteAPI(
+    interseccion,
+    direccion,
+    reduccion
+) {
+
+    return consultarAPI(
+        "/api/incidentes",
+        "POST",
+        {
+            interseccion: interseccion,
+            direccion: direccion,
+            reduccion: reduccion
+        }
+    );
+}
+
+
+async function eliminarIncidenteAPI(interseccion, direccion) {
+
+    return consultarAPI(
+        `/api/incidentes/${encodeURIComponent(interseccion)}/${encodeURIComponent(direccion)}`,
+        "DELETE"
+    );
 }

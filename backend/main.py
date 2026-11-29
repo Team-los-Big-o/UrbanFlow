@@ -1,193 +1,171 @@
-
 import asyncio
 import random
-
-from fastapi import FastAPI
+from datetime import datetime
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-
+from pydantic import BaseModel
 from backend.simulacion.red import crear_red, ejecutar_red
+from backend.simulacion.emergencias import registrar_emergencia, eliminar_emergencia
+from backend.simulacion.incidentes import crear_incidente, eliminar_incidente
+from backend.estadisticas.metricas import crear_estadisticas, actualizar_estadisticas, obtener_estadisticas
 
-from backend.estadisticas.metricas import (
-    crear_estadisticas,
-    actualizar_estadisticas,
-    obtener_estadisticas
-)
+app = FastAPI(title="UrbanFlow API", description="API para el simulador de tráfico urbano", version="1.1.0")
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 
+class EmergenciaRequest(BaseModel):
+    origen: str
+    destino: str
+    tipo: str = "ambulancia"
 
-# ==========================================
-# CONFIGURACIÓN DE FASTAPI
-# ==========================================
+class IncidenteRequest(BaseModel):
+    interseccion: str
+    direccion: str
+    reduccion: int = 1
 
-app = FastAPI(
-    title="UrbanFlow API",
-    description="API para el simulador de tráfico urbano",
-    version="1.0.0"
-)
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"]
-)
-
-
-# ==========================================
-# ESTADO GLOBAL DE LA SIMULACIÓN
-# ==========================================
+class VelocidadRequest(BaseModel):
+    segundos: float
 
 simulacion = {
-    "activa": False,
-    "turno": 0,
-    "red": crear_red(),
-    "estadisticas": crear_estadisticas(),
-    "ultimo_resultado": {}
+    "activa": False, "turno": 0, "red": crear_red(),
+    "estadisticas": crear_estadisticas(), "ultimo_resultado": {},
+    "alertas": [], "intervalo": 3.0, "reinicio": 0,
+    "proximo_turno": None
 }
 
+def registrar_alerta(tipo, mensaje, interseccion, direccion=None):
+    simulacion["alertas"].insert(0, {
+        "tipo": tipo, "mensaje": mensaje, "interseccion": interseccion,
+        "direccion": direccion, "turno": simulacion["turno"],
+        "hora": datetime.now().strftime("%H:%M:%S")
+    })
+    simulacion["alertas"] = simulacion["alertas"][:50]
 
-# ==========================================
-# GENERACIÓN AUTOMÁTICA DE VEHÍCULOS
-# ==========================================
+def obtener_emergencias():
+    emergencias = []
+    for nombre, interseccion in simulacion["red"].items():
+        emergencia = interseccion["estado_semaforo"].get("emergencia")
+        if emergencia and emergencia.get("activo"):
+            emergencias.append({**emergencia, "interseccion": nombre})
+    return emergencias
+
+def obtener_incidentes():
+    incidentes = []
+    for nombre, interseccion in simulacion["red"].items():
+        for direccion, datos in interseccion.get("incidentes", {}).items():
+            if datos.get("activo"):
+                incidentes.append({"interseccion": nombre, "direccion": direccion,
+                    "carriles_reducidos": datos["carriles_reducidos"], "activo": True})
+    return incidentes
 
 def generar_llegadas():
+    # Las entradas externas están únicamente en los límites de la red.
+    # Las direcciones indican el sentido de circulación, no la procedencia.
     llegadas = {}
-
     for nombre in simulacion["red"]:
-
-        llegadas[nombre] = {
-            "norte": random.randint(0, 1),
-            "sur": random.randint(0, 1),
-            "este": random.randint(0, 1),
-            "oeste": random.randint(0, 1)
-        }
-
+        fila, columna = int(nombre[1]), int(nombre[2])
+        llegadas[nombre] = {"norte": 0, "sur": 0, "este": 0, "oeste": 0}
+        for direccion, entrada in (("sur", fila == 1), ("norte", fila == 3),
+                                   ("este", columna == 1), ("oeste", columna == 3)):
+            if entrada:
+                llegadas[nombre][direccion] = int(random.random() < 0.35)
     return llegadas
 
-
-# ==========================================
-# EJECUCIÓN DE UN TURNO
-# ==========================================
-
 def avanzar_simulacion():
-
-    llegadas = generar_llegadas()
-
-    resultados = ejecutar_red(
-        simulacion["red"],
-        llegadas
-    )
-
+    resultados = ejecutar_red(simulacion["red"], generar_llegadas())
     simulacion["turno"] += 1
-
-    actualizar_estadisticas(
-        simulacion["estadisticas"],
-        resultados
-    )
-
+    actualizar_estadisticas(simulacion["estadisticas"], resultados)
     simulacion["ultimo_resultado"] = resultados
-
+    for nombre, resultado in resultados.items():
+        if resultado.get("emergencia_llego_destino"):
+            registrar_alerta("emergencia_completada", "Un vehículo de emergencia llegó a su destino", resultado.get("movimiento_emergencia", {}).get("destino", nombre))
+        if resultado.get("emergencia_reencaminada"):
+            registrar_alerta("emergencia_reencaminada", "Se recalculó la ruta de un vehículo de emergencia", nombre)
     return resultados
 
-
-# ==========================================
-# CICLO AUTOMÁTICO DE SIMULACIÓN
-# ==========================================
-
 async def ciclo_simulacion():
-
+    reloj = asyncio.get_running_loop()
     while True:
-
         if simulacion["activa"]:
-            avanzar_simulacion()
-
-        await asyncio.sleep(1)
-
+            ahora = reloj.time()
+            if simulacion["proximo_turno"] is None:
+                simulacion["proximo_turno"] = ahora + simulacion["intervalo"]
+            if ahora >= simulacion["proximo_turno"]:
+                avanzar_simulacion()
+                simulacion["proximo_turno"] = reloj.time() + simulacion["intervalo"]
+        await asyncio.sleep(0.05)
 
 @app.on_event("startup")
 async def iniciar_ciclo():
     asyncio.create_task(ciclo_simulacion())
 
-
-# ==========================================
-# ENDPOINT: INICIAR SIMULACIÓN
-# ==========================================
-
 @app.post("/api/iniciar")
-def iniciar():
-
-    simulacion["activa"] = True
-
-    return {
-        "mensaje": "Simulación iniciada",
-        "activa": simulacion["activa"],
-        "turno": simulacion["turno"]
-    }
-
-
-# ==========================================
-# ENDPOINT: PAUSAR SIMULACIÓN
-# ==========================================
+async def iniciar():
+    if not simulacion["activa"]:
+        simulacion["activa"] = True
+        simulacion["proximo_turno"] = None
+    return {"mensaje": "Simulación iniciada", "activa": True, "turno": simulacion["turno"]}
 
 @app.post("/api/pausar")
-def pausar():
-
+async def pausar():
     simulacion["activa"] = False
-
-    return {
-        "mensaje": "Simulación pausada",
-        "activa": simulacion["activa"],
-        "turno": simulacion["turno"]
-    }
-
-
-# ==========================================
-# ENDPOINT: REINICIAR SIMULACIÓN
-# ==========================================
+    simulacion["proximo_turno"] = None
+    return {"mensaje": "Simulación pausada", "activa": False, "turno": simulacion["turno"]}
 
 @app.post("/api/reiniciar")
-def reiniciar():
+async def reiniciar():
+    simulacion.update(activa=False, turno=0, red=crear_red(), estadisticas=crear_estadisticas(), ultimo_resultado={}, alertas=[], proximo_turno=None, reinicio=simulacion["reinicio"] + 1)
+    return {"mensaje": "Simulación reiniciada", "activa": False, "turno": 0}
 
-    simulacion["activa"] = False
-    simulacion["turno"] = 0
-    simulacion["red"] = crear_red()
-    simulacion["estadisticas"] = crear_estadisticas()
-    simulacion["ultimo_resultado"] = {}
-
-    return {
-        "mensaje": "Simulación reiniciada",
-        "activa": simulacion["activa"],
-        "turno": simulacion["turno"]
-    }
-
-
-# ==========================================
-# ENDPOINT: CONSULTAR ESTADO
-# ==========================================
+@app.post("/api/velocidad")
+async def cambiar_velocidad(datos: VelocidadRequest):
+    if datos.segundos not in (1.5, 3.0, 5.0):
+        raise HTTPException(400, "Intervalo no válido")
+    simulacion["intervalo"] = datos.segundos
+    simulacion["proximo_turno"] = None
+    return {"intervalo": simulacion["intervalo"]}
 
 @app.get("/api/estado")
-def obtener_estado():
+async def obtener_estado():
+    return {"activa": simulacion["activa"], "turno": simulacion["turno"],
+        "intervalo": simulacion["intervalo"], "reinicio": simulacion["reinicio"],
+        "red": simulacion["red"], "resultados": simulacion["ultimo_resultado"],
+        "estadisticas": obtener_estadisticas(simulacion["estadisticas"]),
+        "emergencias": obtener_emergencias(), "incidentes": obtener_incidentes(), "alertas": simulacion["alertas"]}
 
-    return {
-        "activa": simulacion["activa"],
-        "turno": simulacion["turno"],
-        "red": simulacion["red"],
-        "resultados": simulacion["ultimo_resultado"],
-        "estadisticas": obtener_estadisticas(
-            simulacion["estadisticas"]
-        )
-    }
+@app.post("/api/emergencias")
+async def crear_emergencia(datos: EmergenciaRequest):
+    resultado = registrar_emergencia(simulacion["red"], datos.origen, datos.destino, datos.tipo.lower())
+    if "error" in resultado:
+        raise HTTPException(400, resultado["error"])
+    registrar_alerta("emergencia", f"Se registró una emergencia de tipo {datos.tipo}", datos.origen)
+    return resultado
 
+@app.delete("/api/emergencias/{interseccion}")
+async def borrar_emergencia(interseccion: str):
+    resultado = eliminar_emergencia(simulacion["red"], interseccion)
+    if "error" in resultado:
+        raise HTTPException(404, resultado["error"])
+    registrar_alerta("emergencia_eliminada", "Se eliminó una emergencia activa", interseccion)
+    return resultado
 
-# ==========================================
-# ENDPOINT PRINCIPAL
-# ==========================================
+@app.post("/api/incidentes")
+async def registrar_incidente(datos: IncidenteRequest):
+    if datos.reduccion not in (1, 2, 3):
+        raise HTTPException(400, "La reducción debe ser de 1 a 3 carriles")
+    resultado = crear_incidente(simulacion["red"], datos.interseccion, datos.direccion, datos.reduccion)
+    if "error" in resultado:
+        raise HTTPException(400, resultado["error"])
+    registrar_alerta("incidente", f"Se redujeron {datos.reduccion} carril(es)", datos.interseccion, datos.direccion)
+    return resultado
+
+@app.delete("/api/incidentes/{interseccion}/{direccion}")
+async def borrar_incidente(interseccion: str, direccion: str):
+    resultado = eliminar_incidente(simulacion["red"], interseccion, direccion)
+    if "error" in resultado:
+        raise HTTPException(404, resultado["error"])
+    registrar_alerta("incidente_eliminado", "Se restablecieron los carriles afectados", interseccion, direccion)
+    return resultado
 
 @app.get("/")
-def inicio():
-
-    return {
-        "mensaje": "UrbanFlow API funcionando",
-        "documentacion": "/docs",
-        "estado": "/api/estado"
-    }
+async def inicio():
+    return {"mensaje": "UrbanFlow API funcionando", "documentacion": "/docs", "estado": "/api/estado"}

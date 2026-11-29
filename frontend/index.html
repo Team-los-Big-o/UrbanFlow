@@ -1,198 +1,261 @@
+
 <!DOCTYPE html>
 <html lang="es">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="UrbanFlow - Simulador inteligente de tráfico urbano">
-    <title>UrbanFlow | Traffic Control</title>
+
+    <title>UrbanFlow | Traffic Management</title>
 
     <link rel="stylesheet" href="css/styles.css">
 </head>
 
 <body>
 
+    <!-- ======================================
+         ENCABEZADO
+    ======================================= -->
+
     <header class="encabezado">
-        <div class="logo">
+
+        <div class="marca">
             <h1>Urban<span>Flow</span></h1>
             <p>SMART TRAFFIC MANAGEMENT</p>
         </div>
 
         <div class="estado-sistema">
             <span class="indicador"></span>
-            <span id="estadoSimulacion">Sistema desconectado</span>
+            <span id="estadoSimulacion">Conectando...</span>
         </div>
+
     </header>
 
-    <!--Contenido Principal-->
+
     <main class="contenedor">
 
-        <section class="panel-control">
-            <div class="titulo-seccion">
+        <!-- ======================================
+             CONTROLES
+        ======================================= -->
+
+        <section class="barra-control">
+
+            <div>
                 <h2>Centro de control</h2>
-                <p>Administración de la simulación</p>
+                <p>Administración de la simulación de tráfico</p>
             </div>
 
             <div class="botones-control">
-                <button id="btnIniciar" class="btn btn-iniciar">
+
+                <button id="btnIniciar" class="btn iniciar">
                     Iniciar
                 </button>
 
-                <button id="btnPausar" class="btn btn-pausar">
+                <button id="btnPausar" class="btn pausar">
                     Pausar
                 </button>
 
-                <button id="btnReiniciar" class="btn btn-reiniciar">
+                <button id="btnReiniciar" class="btn reiniciar">
                     Reiniciar
                 </button>
+
             </div>
+
         </section>
 
-        <!--Informacion General-->
-        <section class="panel-resumen">
-            <div class="tarjeta-resumen">
-                <span>Intersección actual</span>
-                <strong id="numeroInterseccion">--</strong>
-            </div>
 
-            <div class="tarjeta-resumen">
-                <span>Total de vehículos</span>
+        <!-- ======================================
+             RESUMEN GENERAL
+        ======================================= -->
+
+        <section class="resumen">
+
+            <article class="dato">
+                <span>Turnos ejecutados</span>
+                <strong id="totalTurnos">0</strong>
+            </article>
+
+            <article class="dato">
+                <span>Vehículos en la red</span>
                 <strong id="totalVehiculos">0</strong>
-            </div>
+            </article>
 
-            <div class="tarjeta-resumen">
-                <span>Semáforo en verde</span>
-                <strong id="direccionVerde">--</strong>
-            </div>
+            <article class="dato">
+                <span>Vehículos atendidos</span>
+                <strong id="vehiculosAtendidos">0</strong>
+            </article>
+
+            <article class="dato">
+                <span>Vehículos transferidos</span>
+                <strong id="vehiculosTransferidos">0</strong>
+            </article>
+
         </section>
 
-        <section class="panel-estadisticas">
-            <div class="titulo-seccion">
-                <h2>Estadísticas de la red</h2>
-                <p>Indicadores generales del tráfico urbano</p>
-            </div>
 
-            <div class="grid-estadisticas">
+        <!-- ======================================
+             MAPA DE TRÁFICO
+        ======================================= -->
 
-                <div class="tarjeta-estadistica">
-                    <span>Turnos ejecutados</span>
-                    <strong id="totalTurnos">0</strong>
+        <section class="panel-mapa">
+
+            <div class="encabezado-panel">
+
+                <div>
+                    <h2>Mapa de tráfico urbano</h2>
+                    <p>Monitoreo de las nueve intersecciones</p>
                 </div>
 
-                <div class="tarjeta-estadistica">
-                    <span>Vehículos atendidos</span>
-                    <strong id="vehiculosAtendidos">0</strong>
-                </div>
+                <div class="leyenda">
 
-                <div class="tarjeta-estadistica">
-                    <span>Vehículos transferidos</span>
-                    <strong id="vehiculosTransferidos">0</strong>
-                </div>
+                    <span>
+                        <i class="punto verde"></i>
+                        Fluido
+                    </span>
 
-                <div class="tarjeta-estadistica">
-                    <span>Vehículos que salieron</span>
-                    <strong id="vehiculosSalieron">0</strong>
-                </div>
+                    <span>
+                        <i class="punto amarillo"></i>
+                        Moderado
+                    </span>
 
-                <div class="tarjeta-estadistica">
-                    <span>Espera promedio</span>
-                    <strong id="tiempoEspera">0 s</strong>
-                </div>
+                    <span>
+                        <i class="punto rojo"></i>
+                        Congestionado
+                    </span>
 
-                <div class="tarjeta-estadistica">
-                    <span>Cola máxima</span>
-                    <strong id="colaMaxima">0</strong>
-                </div>
-
-                <div class="tarjeta-estadistica tarjeta-congestion">
-                    <span>Intersección con mayor congestión</span>
-                    <strong id="mayorCongestion">--</strong>
                 </div>
 
             </div>
+
+            <div class="mapa-contenedor">
+
+                <div id="mapaRed" class="mapa-red">
+
+                    <p class="cargando">
+                        Esperando datos del simulador...
+                    </p>
+
+                </div>
+
+            </div>
+
         </section>
 
-        <section class="panel-interseccion">
-            <div class="titulo-seccion">
-                <h2>Monitoreo de intersección</h2>
-                <p>Visualización del flujo vehicular</p>
-            </div>
 
-            <div class="selector-interseccion">
-                <label for="seleccionarInterseccion">
-                    Seleccionar intersección:
-                </label>
+        <!-- ======================================
+             DETALLE DE INTERSECCIÓN
+        ======================================= -->
+
+        <section class="panel-detalle">
+
+            <div class="encabezado-panel">
+
+                <div>
+                    <h2 id="tituloDetalle">Intersección I22</h2>
+                    <p>Información detallada del flujo vehicular</p>
+                </div>
 
                 <select id="seleccionarInterseccion">
+
                     <option value="I11">Intersección I11</option>
                     <option value="I12">Intersección I12</option>
                     <option value="I13">Intersección I13</option>
+
                     <option value="I21">Intersección I21</option>
                     <option value="I22" selected>Intersección I22</option>
                     <option value="I23">Intersección I23</option>
+
                     <option value="I31">Intersección I31</option>
                     <option value="I32">Intersección I32</option>
                     <option value="I33">Intersección I33</option>
+
                 </select>
-            </div>
-
-            <div class="interseccion">
-
-                <div class="direccion norte">
-                    <h3>NORTE</h3>
-                    <p><span id="vehiculosNorte">0</span> vehículos</p>
-                    <div class="semaforo" id="semaforoNorte">
-                        <span class="luz roja"></span>
-                        <span class="luz amarilla"></span>
-                        <span class="luz verde"></span>
-                    </div>
-                </div>
-
-                <div class="direccion oeste">
-                    <h3>OESTE</h3>
-                    <p><span id="vehiculosOeste">0</span> vehículos</p>
-                    <div class="semaforo" id="semaforoOeste">
-                        <span class="luz roja"></span>
-                        <span class="luz amarilla"></span>
-                        <span class="luz verde"></span>
-                    </div>
-                </div>
-
-                <div class="centro-interseccion">
-                    <span>URBANFLOW</span>
-                    <p>INTERSECCIÓN</p>
-                </div>
-
-                <div class="direccion este">
-                    <h3>ESTE</h3>
-                    <p><span id="vehiculosEste">0</span> vehículos</p>
-                    <div class="semaforo" id="semaforoEste">
-                        <span class="luz roja"></span>
-                        <span class="luz amarilla"></span>
-                        <span class="luz verde"></span>
-                    </div>
-                </div>
-
-                <div class="direccion sur">
-                    <h3>SUR</h3>
-                    <p><span id="vehiculosSur">0</span> vehículos</p>
-                    <div class="semaforo" id="semaforoSur">
-                        <span class="luz roja"></span>
-                        <span class="luz amarilla"></span>
-                        <span class="luz verde"></span>
-                    </div>
-                </div>
 
             </div>
+
+
+            <div class="detalle-grid">
+
+                <article class="detalle-dato">
+                    <span>Norte</span>
+                    <strong id="vehiculosNorte">0</strong>
+                    <small id="semaforoNorte">● Rojo</small>
+                </article>
+
+                <article class="detalle-dato">
+                    <span>Sur</span>
+                    <strong id="vehiculosSur">0</strong>
+                    <small id="semaforoSur">● Rojo</small>
+                </article>
+
+                <article class="detalle-dato">
+                    <span>Este</span>
+                    <strong id="vehiculosEste">0</strong>
+                    <small id="semaforoEste">● Rojo</small>
+                </article>
+
+                <article class="detalle-dato">
+                    <span>Oeste</span>
+                    <strong id="vehiculosOeste">0</strong>
+                    <small id="semaforoOeste">● Rojo</small>
+                </article>
+
+            </div>
+
+            <p class="semaforo-actual">
+                Dirección con luz verde:
+                <strong id="direccionVerde">--</strong>
+            </p>
+
         </section>
-        
-        <section class="panel-congestion">
-            <div class="titulo-seccion">
-                <h2>Análisis de congestión</h2>
-                <p>Comparación del tráfico en las nueve intersecciones</p>
+
+
+        <!-- ======================================
+             ESTADÍSTICAS
+        ======================================= -->
+
+        <section class="panel-estadisticas">
+
+            <div class="encabezado-panel">
+                <div>
+                    <h2>Estadísticas de la red</h2>
+                    <p>Indicadores generales del comportamiento del tráfico</p>
+                </div>
             </div>
+
+
+            <div class="estadisticas-grid">
+
+                <article class="dato">
+                    <span>Vehículos que salieron</span>
+                    <strong id="vehiculosSalieron">0</strong>
+                </article>
+
+                <article class="dato">
+                    <span>Tiempo de espera promedio</span>
+                    <strong id="tiempoEspera">0 s</strong>
+                </article>
+
+                <article class="dato">
+                    <span>Cola máxima</span>
+                    <strong id="colaMaxima">0</strong>
+                </article>
+
+                <article class="dato">
+                    <span>Mayor congestión</span>
+                    <strong id="mayorCongestion">--</strong>
+                </article>
+
+            </div>
+
 
             <div class="tabla-congestion">
+
+                <h3>Congestión por intersección</h3>
+
                 <table>
+
                     <thead>
                         <tr>
                             <th>Intersección</th>
@@ -202,62 +265,249 @@
                     </thead>
 
                     <tbody id="tablaCongestion">
+
                         <tr>
-                            <td colspan="3">Esperando datos...</td>
+                            <td colspan="3">
+                                Esperando datos...
+                            </td>
                         </tr>
+
                     </tbody>
+
                 </table>
-            </div>
-            
-            <div class="grafica-congestion">
-                <h3>Comparativa de congestión</h3>
-                <p>Vehículos en espera actualmente por intersección</p>
 
-                <div id="graficaCongestion" class="barras-congestion">
-                    <p>Esperando datos...</p>
-                </div>
             </div>
 
-            <div class="historial-congestion">
-                <h3>Historial de congestión</h3>
-                <p>Evolución de vehículos en espera por intersección</p>
-
-                <div id="graficaHistorial" class="grafica-historial">
-                    <p>Esperando datos de la simulación...</p>
-                </div>
-            </div>
         </section>
+
+
+        <!-- ======================================
+             OPERACIONES
+        ======================================= -->
+
+        <section class="panel-operaciones">
+
+            <div class="encabezado-panel">
+
+                <div>
+                    <h2>Gestión de eventos</h2>
+                    <p>Registro de vehículos prioritarios e incidentes viales</p>
+                </div>
+
+            </div>
+
+
+            <div class="formularios">
+
+                <!-- EMERGENCIAS -->
+
+                <form id="formEmergencia" class="formulario">
+
+                    <h3>Registrar vehículo prioritario</h3>
+
+                    <label for="origenEmergencia">
+                        Intersección de origen
+                    </label>
+
+                    <select id="origenEmergencia" required>
+
+                        <option value="I11">I11</option>
+                        <option value="I12">I12</option>
+                        <option value="I13">I13</option>
+
+                        <option value="I21">I21</option>
+                        <option value="I22">I22</option>
+                        <option value="I23">I23</option>
+
+                        <option value="I31">I31</option>
+                        <option value="I32">I32</option>
+                        <option value="I33">I33</option>
+
+                    </select>
+
+
+                    <label for="destinoEmergencia">
+                        Intersección de destino
+                    </label>
+
+                    <select id="destinoEmergencia" required>
+
+                        <option value="I11">I11</option>
+                        <option value="I12">I12</option>
+                        <option value="I13">I13</option>
+
+                        <option value="I21">I21</option>
+                        <option value="I22" selected>I22</option>
+                        <option value="I23">I23</option>
+
+                        <option value="I31">I31</option>
+                        <option value="I32">I32</option>
+                        <option value="I33">I33</option>
+
+                    </select>
+
+
+                    <label for="tipoEmergencia">
+                        Tipo de vehículo
+                    </label>
+
+                    <select id="tipoEmergencia" required>
+
+                        <option value="ambulancia">Ambulancia</option>
+                        <option value="policia">Policía</option>
+                        <option value="bomberos">Bomberos</option>
+
+                    </select>
+
+
+                    <button type="submit" class="btn accion">
+                        Registrar emergencia
+                    </button>
+
+                </form>
+
+
+                <!-- INCIDENTES -->
+
+                <form id="formIncidente" class="formulario">
+
+                    <h3>Registrar incidente vial</h3>
+
+                    <label for="interseccionIncidente">
+                        Intersección afectada
+                    </label>
+
+                    <select id="interseccionIncidente" required>
+
+                        <option value="I11">I11</option>
+                        <option value="I12">I12</option>
+                        <option value="I13">I13</option>
+
+                        <option value="I21">I21</option>
+                        <option value="I22" selected>I22</option>
+                        <option value="I23">I23</option>
+
+                        <option value="I31">I31</option>
+                        <option value="I32">I32</option>
+                        <option value="I33">I33</option>
+
+                    </select>
+
+
+                    <label for="direccionIncidente">
+                        Dirección afectada
+                    </label>
+
+                    <select id="direccionIncidente" required>
+
+                        <option value="norte">Norte</option>
+                        <option value="sur">Sur</option>
+                        <option value="este">Este</option>
+                        <option value="oeste">Oeste</option>
+
+                    </select>
+
+
+                    <label for="reduccionIncidente">
+                        Carriles reducidos
+                    </label>
+
+                    <select id="reduccionIncidente" required>
+
+                        <option value="1">1 carril</option>
+                        <option value="2">2 carriles</option>
+                        <option value="3">3 carriles</option>
+
+                    </select>
+
+
+                    <button type="submit" class="btn accion">
+                        Registrar incidente
+                    </button>
+
+                </form>
+
+            </div>
+
+
+            <p id="mensajeOperacion" class="mensaje-operacion"></p>
+
+        </section>
+
+
+        <!-- ======================================
+             EVENTOS ACTIVOS
+        ======================================= -->
 
         <section class="paneles-inferiores">
 
-            <div class="panel-alertas">
-                <h2>Alertas del sistema</h2>
+
+            <article class="lista-panel">
+
+                <h3>Alertas del sistema</h3>
+
                 <div id="listaAlertas">
+
                     <p class="mensaje-vacio">
                         No hay alertas registradas.
                     </p>
-                </div>
-            </div>
 
-            <div class="panel-prioritarios">
-                <h2>Vehículos prioritarios</h2>
+                </div>
+
+            </article>
+
+
+            <article class="lista-panel">
+
+                <h3>Vehículos prioritarios</h3>
+
                 <div id="listaPrioritarios">
+
                     <p class="mensaje-vacio">
                         No hay vehículos prioritarios registrados.
                     </p>
+
                 </div>
-            </div>
+
+            </article>
+
+
+            <article class="lista-panel">
+
+                <h3>Incidentes activos</h3>
+
+                <div id="listaIncidentes">
+
+                    <p class="mensaje-vacio">
+                        No hay incidentes registrados.
+                    </p>
+
+                </div>
+
+            </article>
+
 
         </section>
 
     </main>
 
-    <footer class="pie-pagina">
+
+    <!-- ======================================
+         PIE DE PÁGINA
+    ======================================= -->
+
+    <footer>
         <p>UrbanFlow © 2026 | Simulación inteligente de tráfico urbano</p>
     </footer>
+
+
+    <!-- ======================================
+         SCRIPTS
+    ======================================= -->
 
     <script src="js/api.js"></script>
     <script src="js/app.js"></script>
 
 </body>
+
 </html>
