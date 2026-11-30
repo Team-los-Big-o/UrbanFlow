@@ -57,10 +57,13 @@ def ejecutar_red(red, llegadas):
         estado = interseccion["estado_semaforo"]
         emergencia = estado.get("emergencia")
         reencaminada = False
+        espera_ruta = False
         if emergencia and emergencia.get("activo"):
             destino = emergencia.get("destino")
             ruta_restante = emergencia.get("ruta", [])[emergencia.get("indice", 0):]
             nueva_ruta = buscar_ruta(red, nombre, destino)
+            emergencia["esperando_ruta"] = not bool(nueva_ruta.get("ruta"))
+            espera_ruta = emergencia["esperando_ruta"]
             if nueva_ruta.get("ruta"):
                 ruta_calculada = nueva_ruta["ruta"]
                 if ruta_calculada != ruta_restante and len(ruta_calculada) >= 2:
@@ -83,8 +86,17 @@ def ejecutar_red(red, llegadas):
         ids_llegadas = {d: nuevos_ids(entradas.get(d, 0)) for d in colas_anteriores}
         for d, nuevos in ids_llegadas.items():
             ids[d].extend(nuevos)
-        resultado = ejecutar_turno(interseccion["colas"], entradas, interseccion["tiempos"], estado,
-                                   capacidad=3, minimo=2, maximo=5)
+        # Si no hay ruta, conservar la emergencia detenida sin forzar el semáforo.
+        # El tráfico normal puede seguir utilizando las demás direcciones.
+        if espera_ruta:
+            estado.pop("emergencia", None)
+        try:
+            resultado = ejecutar_turno(interseccion["colas"], entradas, interseccion["tiempos"], estado,
+                                       capacidad=3, minimo=2, maximo=5)
+        finally:
+            if espera_ruta:
+                estado["emergencia"] = emergencia
+        resultado["emergencia_esperando_ruta"] = espera_ruta
         resultados[nombre] = resultado
         resultado["colas_anteriores"] = colas_anteriores
         resultado["llegadas"] = entradas

@@ -1,11 +1,10 @@
-
 <!DOCTYPE html>
 <html lang="es">
 
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="UrbanFlow - Simulador inteligente de tráfico urbano">
+    <meta name="description" content="UrbanFlow">
 
     <title>UrbanFlow | Traffic Management</title>
 
@@ -22,7 +21,7 @@
 
         <div class="marca">
             <h1>Urban<span>Flow</span></h1>
-            <p>SMART TRAFFIC MANAGEMENT</p>
+            <p>Optimización y fluidez veicular</p>
         </div>
 
         <div class="estado-sistema">
@@ -285,6 +284,34 @@
              OPERACIONES
         ======================================= -->
 
+        <section class="panel-estadisticas" id="panelComparacion">
+            <div class="encabezado-panel">
+                <div>
+                    <h2>Comparación de algoritmos</h2>
+                    <p>Ciclo fijo frente a semáforos adaptativos</p>
+                </div>
+                <button type="button" id="btnComparar" class="btn iniciar">Ejecutar comparación</button>
+            </div>
+            <p id="estadoComparacion" role="status" aria-live="polite" style="margin:16px 0;color:var(--secundario)">Presiona el botón para evaluar ambos algoritmos.</p>
+            <div id="resultadosComparacion" hidden>
+                <p id="condicionesComparacion" style="color:var(--secundario);font-size:13px;line-height:1.6;margin-bottom:16px"></p>
+                <div class="resumen" id="resumenComparacion" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))"></div>
+                <label for="escenarioComparacion">Escenario: </label>
+                <select id="escenarioComparacion">
+                    <option value="bajo">Tráfico bajo</option>
+                    <option value="medio" selected>Tráfico medio</option>
+                    <option value="alto">Tráfico alto</option>
+                </select>
+                <div class="tabla-congestion" style="overflow-x:auto;margin-top:12px">
+                    <table>
+                        <thead><tr><th>Indicador</th><th>Ciclo fijo</th><th>Adaptativo</th><th>Mejora adaptativa</th></tr></thead>
+                        <tbody id="tablaComparacion"></tbody>
+                    </table>
+                </div>
+                <p style="margin-top:16px;color:var(--secundario);font-size:12px;line-height:1.6">Experimento de una intersección, independiente del mapa en vivo. La espera se mide en turnos y comprende la espera observada de todos los vehículos, incluso los pendientes al finalizar. Las repeticiones usan las mismas entradas deterministas; el tiempo de ejecución puede variar. Una mejora negativa significa que el adaptativo obtuvo un peor resultado.</p>
+            </div>
+        </section>
+
         <section class="panel-operaciones">
 
             <div class="encabezado-panel">
@@ -507,6 +534,7 @@
 
     <script src="js/api.js"></script>
     <script src="js/app.js"></script>
+    <script src="js/comparacion.js"></script>
 
 </body>
 

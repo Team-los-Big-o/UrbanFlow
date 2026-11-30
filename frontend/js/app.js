@@ -82,6 +82,7 @@ const centrosX = [200, 600, 1000];
 const centrosY = [150, 450, 750];
 const crucesSVG = new Map();
 let turnoMapa = null;
+let firmaIncidentesMapa = null;
 let svgMapa = null;
 let capaMovimiento = null;
 
@@ -310,6 +311,15 @@ function detenerAnimaciones() {
     capaMovimiento.replaceChildren();
 }
 
+function reduccionActual(nombre, direccion) {
+    const datos = estadoActual?.red?.[nombre];
+    const registro = (estadoActual?.incidentes || []).find(i => i.interseccion === nombre && i.direccion === direccion);
+    const interno = datos?.estado_semaforo?.incidente?.[direccion];
+    const otro = datos?.incidentes?.[direccion];
+    const valor = v => typeof v === 'object' && v !== null ? (v.activo === false ? 0 : Number(v.carriles_reducidos) || 0) : Number(v) || 0;
+    return Math.max(valor(registro), valor(interno), valor(otro));
+}
+
 function reproducirTurno() {
     detenerAnimaciones();
     animandoTurno = true;
@@ -368,8 +378,12 @@ function reproducirTurno() {
             const m = r.movimiento_emergencia;
             if (m && crucesSVG.has(m.destino) && sentidos[m.direccion]) {
                 const a = crucesSVG.get(m.origen), b = crucesSVG.get(m.destino);
-                const salida = puntoGlobal(a, m.direccion, 0);
-                const llegada = puntoGlobal(b, m.direccion, 0);
+                const reduccion = Math.max(reduccionActual(m.origen, m.direccion), reduccionActual(m.destino, m.direccion));
+                // Si el cierre se registró después del turno, no animar un trayecto ya concluido sobre la nueva barrera.
+                if (reduccion >= 3) return;
+                const lateral = reduccion > 0 ? 34 : 21;
+                const salida = puntoGlobal(a, m.direccion, 0, lateral);
+                const llegada = puntoGlobal(b, m.direccion, 0, lateral);
                 const ruta = `M ${xy(salida)} L ${xy(llegada)}`;
                 animarTrayecto(ruta, m.direccion, trasladoMs, 0, 0, m.tipo || 'ambulancia');
             }
@@ -408,7 +422,10 @@ function actualizarMapa() {
     const turno = Number(estadoActual.turno ?? estadoActual.estadisticas?.turnos ?? 0);
     const reinicio = revisionMapa !== null && revisionMapa !== estadoActual.reinicio || turnoMapa !== null && turno < turnoMapa;
     const nuevoTurno = !reinicio && turnoMapa !== null && turno > turnoMapa;
-    if (reinicio) detenerAnimaciones();
+    const firma = JSON.stringify(nombresIntersecciones.map(n => direcciones.map(d => reduccionActual(n, d))));
+    // Un incidente nuevo invalida una animación que todavía se está reproduciendo.
+    if (reinicio || (firmaIncidentesMapa !== null && firma !== firmaIncidentesMapa && animandoTurno)) detenerAnimaciones();
+    firmaIncidentesMapa = firma;
     revisionMapa = estadoActual.reinicio;
     turnoMapa = turno;
     const incidentes = Array.isArray(estadoActual.incidentes) ? estadoActual.incidentes : [];
@@ -426,9 +443,7 @@ function actualizarMapa() {
         cruce.grupo.querySelector('title').textContent = `${nombre} | ${total} vehículos | Verde: ${verde || 'ninguno'} | ${direcciones.map(d => `${d}: ${colas[d] ?? 0}`).join(' | ')}`;
         direcciones.forEach(d => {
             const carril = cruce.carriles[d];
-            const registro = incidentes.find(i => i.interseccion === nombre && i.direccion === d);
-            const interno = datos.estado_semaforo?.incidente?.[d] ?? datos.incidentes?.[d];
-            const reduccion = Number(registro?.carriles_reducidos ?? interno?.carriles_reducidos ?? interno ?? 0) || 0;
+            const reduccion = reduccionActual(nombre, d);
             carril.semaforo.classList.toggle('verde', verde === d);
             dibujarBarrera(carril, d, reduccion);
             if (!nuevoTurno && !animandoTurno) dibujarCola(nombre, d, colas[d] ?? 0, datos.vehiculos_visuales?.[d]);
@@ -623,7 +638,7 @@ function actualizarEmergencias() {
             <br>
             Destino: ${e.destino || "--"}
             <br>
-            Ruta: ${(e.ruta || []).join(" → ")}
+            Ruta: ${e.esperando_ruta ? "Sin ruta disponible: vehículo detenido" : (e.ruta || []).join(" → ")}
             <button
                 type="button"
                 data-eliminar-emergencia="${e.interseccion}"

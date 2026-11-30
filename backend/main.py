@@ -7,9 +7,10 @@ from pydantic import BaseModel
 from backend.simulacion.red import crear_red, ejecutar_red
 from backend.simulacion.emergencias import registrar_emergencia, eliminar_emergencia
 from backend.simulacion.incidentes import crear_incidente, eliminar_incidente
+from backend.estadisticas.comparacion import comparar_algoritmos
 from backend.estadisticas.metricas import crear_estadisticas, actualizar_estadisticas, obtener_estadisticas
 
-app = FastAPI(title="UrbanFlow API", description="API para el simulador de tráfico urbano", version="1.1.0")
+app = FastAPI(title="UrbanFlow API", description="API para el simulador de tráfico urbano", version="1.2.0")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 
 class EmergenciaRequest(BaseModel):
@@ -169,3 +170,9 @@ async def borrar_incidente(interseccion: str, direccion: str):
 @app.get("/")
 async def inicio():
     return {"mensaje": "UrbanFlow API funcionando", "documentacion": "/docs", "estado": "/api/estado"}
+
+
+@app.get("/api/comparacion")
+def obtener_comparacion():
+    # Experimento independiente: no modifica la simulación urbana en vivo.
+    return comparar_algoritmos()
